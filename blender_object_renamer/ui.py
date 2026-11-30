@@ -2,15 +2,27 @@
 
 import bpy
 from ._shared import floating
-from .actions import selected_editable, ordered_selection, rename_selected
+from .actions import ordered_selection, rename_selected
 from .naming import proposed_name
 
 SEPARATORS = {'DOT': '.', 'UNDERSCORE': '_', 'NONE': ''}
 
+
+def _objects(context, name):
+    if not name:
+        return ordered_selection(context)
+    obj = context.scene.objects.get(name)
+    if obj is None or not obj.is_editable:
+        raise ValueError('Choose an editable object in the source scene')
+    return [obj]
+
+
 def refresh_selection(owner, context):
     """Refresh the explicit preview snapshot outside drawing."""
     with floating.invocation_context(context) as source:
-        objects = ordered_selection(source)
+        objects = _objects(source, owner.object_name)
+        if objects and not owner.base_name:
+            owner.base_name = objects[0].name
         owner.entries.clear()
         for obj in objects:
             item = owner.entries.add()
@@ -72,13 +84,14 @@ class BLENDERTOOLBAR_RENAMER_OT_rename_selected(bpy.types.Operator):
         ('NONE', 'None', 'Name001')))
     entries: bpy.props.CollectionProperty(type=BLENDERTOOLBAR_RENAMER_PG_entry, options={'HIDDEN', 'SKIP_SAVE'})
     selected: bpy.props.IntProperty(default=0, options={'HIDDEN', 'SKIP_SAVE'})
+    object_name: bpy.props.StringProperty(name='Scene Object', options={'SKIP_SAVE'})
     cancel = floating.cancel_window
     modal = floating.modal
 
     @classmethod
     def poll(cls, context):
         return floating.is_panel(context, cls.bl_idname) or (
-            context.mode == 'OBJECT' and bool(selected_editable(context)))
+            context.mode == 'OBJECT')
 
     def invoke(self, context, event):
         opening = floating.begin(self, context)
@@ -86,13 +99,14 @@ class BLENDERTOOLBAR_RENAMER_OT_rename_selected(bpy.types.Operator):
             return opening
         with floating.invocation_context(context) as source:
             objects = ordered_selection(source)
-            if not self.properties.is_property_set('base_name'):
+            if objects and not self.properties.is_property_set('base_name'):
                 self.base_name = objects[0].name
         refresh_selection(self, context)
         return floating.show(self, context, width=560, confirm_text='Rename')
 
     def draw(self, context):
         layout = self.layout
+        layout.prop_search(self.properties, 'object_name', context.scene, 'objects')
         layout.prop(self.properties, 'prefix')
         layout.prop(self.properties, 'base_name')
         layout.prop(self.properties, 'suffix')
@@ -102,29 +116,30 @@ class BLENDERTOOLBAR_RENAMER_OT_rename_selected(bpy.types.Operator):
         if len(self.entries) == 1:
             layout.prop(self.properties, 'number_single')
         row = layout.row()
-        row.label(text=f'{len(self.entries)} selected editable object(s)')
-        row.operator('blender_object_renamer.refresh_selection', text='Refresh', icon='FILE_REFRESH')
+        row.label(text=f'{len(self.entries)} object(s) in preview')
+        row.operator('blender_object_renamer.refresh_selection', text='Refresh Preview', icon='FILE_REFRESH')
         headers = layout.split(factor=0.45)
         headers.label(text='Current Name')
         headers.label(text='Proposed Name')
         layout.template_list('BLENDERTOOLBAR_RENAMER_UL_objects', '', self.properties,
                              'entries', self.properties, 'selected', rows=8, maxrows=8)
-        layout.label(text='Active object first; others alphabetically. Affixes are literal.')
+        layout.label(text='Pick a scene object or clear the picker to use viewport selection.')
         layout.label(text='Blender resolves duplicate/long names. Refresh after changing selection.')
 
     def execute(self, context):
         try:
             entry = floating._windows.get(context.window.as_pointer())
             with floating.invocation_context(context) as source:
+                objects = _objects(source, self.object_name)
                 if entry and 'owner' in entry:
                     expected = [(item.object_id, item.original_name) for item in entry['owner'].entries]
-                    actual = [(str(obj.as_pointer()), obj.name) for obj in ordered_selection(source)]
+                    actual = [(str(obj.as_pointer()), obj.name) for obj in objects]
                     if expected != actual:
                         self.report({'WARNING'}, 'Selection changed; refresh the object list before renaming')
                         return {'CANCELLED'}
                 error = rename_selected(source, self.base_name, self.prefix, self.suffix,
                                         self.start_number, self.number_single,
-                                        self.number_position, SEPARATORS[self.separator])
+                                        self.number_position, SEPARATORS[self.separator], objects=objects)
             if error:
                 self.report({'WARNING'}, error)
                 return {'CANCELLED'}

@@ -1,8 +1,6 @@
 """Quiet background for native dialogs in their independent window canvases."""
 
 import bpy
-import gpu
-from gpu_extras.batch import batch_for_shader
 
 from .floating import is_panel
 from . import floating
@@ -44,13 +42,15 @@ class BLENDERTOOLBAR_OT_apply_panel(bpy.types.Operator):
 class BLENDERTOOLBAR_PT_window(bpy.types.Panel):
     bl_label = 'Tool Window'
     bl_idname = PANEL_ID
-    bl_space_type = 'TEXT_EDITOR'
-    bl_region_type = 'UI'
-    bl_ui_units_x = 32
+    bl_space_type = 'PROPERTIES'
+    bl_region_type = 'WINDOW'
+    bl_context = 'output'
+    bl_options = {'HIDE_HEADER'}
+    bl_order = -1000
 
     @classmethod
     def poll(cls, context):
-        return is_panel(context)
+        return context.area.type == 'PROPERTIES' and is_panel(context)
 
     def draw(self, context):
         entry = floating._windows.get(context.window.as_pointer())
@@ -63,7 +63,6 @@ class BLENDERTOOLBAR_PT_window(bpy.types.Panel):
             self.layout.label(text=str(error), icon='ERROR')
             return
         owner, layout = entry['owner'], self.layout
-        layout.ui_units_x = entry['width'] / 20
         layout.label(text=owner.bl_label)
         layout.separator()
         type(owner).draw(_PanelDraw(owner, layout), context)
@@ -76,14 +75,3 @@ BLENDERTOOLBAR_OT_apply_panel.__name__ = f'{PREFIX}_OT_apply_panel'
 BLENDERTOOLBAR_PT_window.__name__ = PANEL_ID
 
 CLASSES = (BLENDERTOOLBAR_OT_apply_panel, BLENDERTOOLBAR_PT_window)
-
-
-def draw_background():
-    context = bpy.context
-    if not is_panel(context):
-        return
-    shader = gpu.shader.from_builtin('UNIFORM_COLOR')
-    shader.bind()
-    shader.uniform_float('color', (0.12, 0.12, 0.12, 1))
-    batch_for_shader(shader, 'TRI_STRIP', {'pos': ((0, 0), (context.region.width, 0),
-                     (0, context.region.height), (context.region.width, context.region.height))}).draw(shader)

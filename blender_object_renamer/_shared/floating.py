@@ -5,7 +5,7 @@ from functools import wraps
 import bpy
 from bpy.app.handlers import persistent
 from . import native_windows
-from ..config import NAMESPACE, PANEL_ID, WINDOW_WIDTH, WINDOW_HEIGHT
+from ..config import NAMESPACE, WINDOW_WIDTH, WINDOW_HEIGHT
 
 _windows = {}
 _closing = set()
@@ -40,12 +40,19 @@ def invocation_context(context, area_id=None):
         yield context
         return
     window = next((w for w in context.window_manager.windows if w.as_pointer() == entry['origin_window']), None)
-    if (window is None or window.screen.as_pointer() != entry['origin_screen']
-            or window.scene.as_pointer() != entry['origin_scene']
-            or window.view_layer.as_pointer() != entry['origin_layer']):
-        raise ValueError('The source window, workspace or scene changed; reopen this panel')
+    if window is None or window.scene.as_pointer() != entry['origin_scene']:
+        raise ValueError('The source window or scene changed; reopen this panel')
     pointer = str(area_id) if area_id else str(entry['origin_area'])
     area = next((a for a in window.screen.areas if str(a.as_pointer()) == pointer), None)
+    if area is None and area_id is None and window.screen.as_pointer() != entry['origin_screen']:
+        # General panels can follow the source window to a new workspace.
+        # Commands with an explicit viewport ID stay bound to that viewport.
+        candidates = (a for a in window.screen.areas
+                      if a.type in {entry.get('origin_area_type'), 'VIEW_3D'}
+                      and any(r.type == 'WINDOW' for r in a.regions))
+        area = max(candidates, key=lambda a: (a.type == 'VIEW_3D', a.width * a.height), default=None)
+        if area is None and window.screen.areas:
+            area = max(window.screen.areas, key=lambda a: a.width * a.height)
     if area is None:
         raise ValueError('The source editor is no longer available; reopen this panel')
     region = next((r for r in area.regions if r.type == 'WINDOW'), None)
@@ -73,6 +80,7 @@ def begin(operator, context):
     try:
         with invocation_context(context) as source:
             origin = {'origin_window': source.window.as_pointer(), 'origin_screen': source.screen.as_pointer(),
+                      'origin_area_type': source.area.type,
                       'origin_area': source.area.as_pointer(), 'origin_scene': source.scene.as_pointer(),
                       'origin_layer': source.view_layer.as_pointer()}
             # Duplicate a useful-sized area, rather than the thin toolbar strip.
@@ -120,9 +128,8 @@ def begin(operator, context):
                 scale = context.preferences.system.ui_scale or 1
                 origin_window = next(w for w in context.window_manager.windows if w.as_pointer() == origin['origin_window'])
                 size = (max(201, min(int((WINDOW_WIDTH + 45) * scale), origin_window.width - 24)),
-                        max(201, min(int(WINDOW_HEIGHT * scale), origin_window.height - 80)))
-                native_windows.fit_client(entry['native_handle'], *size)
-                entry['fitted_size'] = size
+                        max(201, int(WINDOW_HEIGHT * scale)))
+                entry['fitted_size'] = native_windows.fit_client(entry['native_handle'], *size) or size
             if not bpy.app.timers.is_registered(_maintain):
                 bpy.app.timers.register(_maintain, first_interval=0.2)
         return {'FINISHED'}
@@ -134,18 +141,29 @@ def begin(operator, context):
 
 
 def show(operator, context, width=600, confirm_text=''):
-    """Keep native controls open without the dialog API's automatic Cancel footer."""
+    """Use a persistent, scrollable Blender editor to host the controls."""
     entry = _windows[context.window.as_pointer()]
     entry.update(owner=operator, title=operator.bl_label, width=width,
                  confirm_text='' if confirm_text == 'Close' else confirm_text)
-    bpy.ops.wm.call_panel(name=PANEL_ID, keep_open=True)
+    area = context.area
+    area.type = 'PROPERTIES'
+    space = area.spaces.active
+    space.context = 'OUTPUT'
+    space.show_properties_output = True
+    space.show_region_header = False
+    for prop in space.bl_rna.properties:
+        if (prop.identifier.startswith('show_properties_')
+                and prop.identifier != 'show_properties_output' and not prop.is_readonly):
+            setattr(space, prop.identifier, False)
+    area.tag_redraw()
     context.window_manager.modal_handler_add(operator)
     return {'RUNNING_MODAL'}
 
 
 def modal(self, context, event):
     key = context.window.as_pointer()
-    if key not in _windows or key in _closing:
+    entry = _windows.get(key)
+    if entry is None or key in _closing:
         return {'CANCELLED'}
     if event.type == 'ESC' and event.value == 'PRESS':
         cancel_window(self, context)
@@ -192,6 +210,12 @@ def _detach_canvas(name):
                     space.text = None
 
 
+def _panel_canvas(area):
+    """Find the ownership marker, including in the inactive Text Editor space."""
+    return next((space.text for space in area.spaces if space.type == 'TEXT_EDITOR'
+                 and space.text is not None and space.text.get(CANVAS_MARKER)), None)
+
+
 def _maintain():
     global _recover_after_load
     live = {w.as_pointer(): w for w in bpy.context.window_manager.windows}
@@ -201,9 +225,7 @@ def _maintain():
             if len(window.screen.areas) != 1:
                 continue
             area = window.screen.areas[0]
-            if area.type != 'TEXT_EDITOR':
-                continue
-            text = area.spaces.active.text
+            text = _panel_canvas(area)
             if window.screen.get(CANVAS_MARKER) or (text is not None and text.get(CANVAS_MARKER)):
                 entry = _windows.setdefault(key, {'operator': ''})
                 entry.update(area=area.as_pointer(), canvas=text.name if text else '', close_after_load=True)
@@ -216,9 +238,8 @@ def _maintain():
             _closing.discard(key)
             window = live.get(key)
             area = next((a for a in window.screen.areas if a.as_pointer() == entry['area']), None) if window else None
-            owned = (area is not None and area.type == 'TEXT_EDITOR' and area.spaces.active.text is not None
-                     and area.spaces.active.text.name == entry['canvas']
-                     and area.spaces.active.text.get(CANVAS_MARKER))
+            text = _panel_canvas(area) if area is not None else None
+            owned = text is not None and text.name == entry['canvas']
             if window is not None and entry.get('close_after_load'):
                 # File reading can restore this same owned native frame with an
                 # entirely new editor/area, so its old canvas identity cannot match.
@@ -245,7 +266,7 @@ def _maintain():
         if entry.get('title') and entry.get('native_handle'):
             window = live.get(key)
             area = next((a for a in window.screen.areas if a.as_pointer() == entry['area']), None) if window else None
-            if area is not None and area.type == 'TEXT_EDITOR' and area.spaces.active.text is not None and area.spaces.active.text.get(CANVAS_MARKER):
+            if area is not None and _panel_canvas(area) is not None:
                 try:
                     native_windows.set_title(entry['native_handle'], entry['title'])
                 except (OSError, ValueError) as error:

@@ -16,8 +16,6 @@ def register():
         for cls in (*window_ui.CLASSES, *ui.CLASSES):
             bpy.utils.register_class(cls)
             resources.callback(bpy.utils.unregister_class, cls)
-        handle = bpy.types.SpaceTextEditor.draw_handler_add(window_ui.draw_background, (), 'WINDOW', 'POST_PIXEL')
-        resources.callback(bpy.types.SpaceTextEditor.draw_handler_remove, handle, 'WINDOW')
         bpy.app.handlers.load_pre.append(floating.on_load)
         resources.callback(bpy.app.handlers.load_pre.remove, floating.on_load)
         bpy.app.handlers.load_post.append(floating.after_load)

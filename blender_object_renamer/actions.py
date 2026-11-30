@@ -14,11 +14,12 @@ def ordered_selection(context) -> list:
 
 def rename_selected(context, base_name: str, prefix: str = '', suffix: str = '',
                     start_number: int = 1, number_single: bool = False,
-                    number_position: str = 'AFTER_SUFFIX', separator: str = '_') -> str | None:
+                    number_position: str = 'AFTER_SUFFIX', separator: str = '_',
+                    *, objects=None) -> str | None:
     """Rename the editable selection, active first; return a user-facing failure."""
     if context.mode != 'OBJECT':
         return 'Switch the source editor to Object Mode before renaming'
-    objects = ordered_selection(context)
+    objects = ordered_selection(context) if objects is None else objects
     if not objects:
         return 'No editable objects are selected'
     try:

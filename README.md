@@ -1,6 +1,6 @@
 # BlenderObjectRenamer
 
-Independent Blender add-on, stable prototype version 0.1.4. No BlenderToolbar or
+Independent Blender add-on, stable beta version 0.1.11. No BlenderToolbar or
 separate library installation is required. Shared window support is vendored
 inside `blender_object_renamer/_shared/` and can be maintained within this project.
 
@@ -10,7 +10,7 @@ inside `blender_object_renamer/_shared/` and can be maintained within this proje
 python scripts/build_addon.py
 ```
 
-Install `dist/blender_object_renamer-0.1.4.zip` through Blender Preferences > Add-ons >
+Install `dist/blender_object_renamer-0.1.11.zip` through Blender Preferences > Add-ons >
 Install from Disk, then enable the add-on. Press F3 and search for **Rename Selected Objects**.
 Save your work and restart Blender after replacing an installed version.
 
@@ -46,7 +46,7 @@ Initial extraction passed integration and GUI checks on Blender 5.2.5 LTS
 These are development packages; public licensing/distribution and stable release
 acceptance remain separate decisions. No license grant is invented by this export.
 
-## 0.1.4 window polish
+## 0.1.11 window polish
 
 Windows caption names match the tool. Hidden editor header/footer/sidebar reveal
 arrows are removed with Blender's public fullscreen-area mode inside the floating
@@ -55,7 +55,7 @@ unchanged. X/Escape and normal controls stay available. Title updates are scoped
 to owned native frames, and file-load recovery cleans marked temporary screens.
 The shared runtime remains privately bundled; BlenderToolbar is optional.
 
-## Affixes, numbering and object list (0.1.4)
+## Affixes, numbering and object list (0.1.11)
 
 Prefix and Suffix are literal text. The batch format is
 `prefix + base name + suffix + _number`, for example `LeroyBadBrown_001`.
