@@ -1,8 +1,56 @@
-"""Independent selected-object rename UI and native undoable command."""
+"""Independent selected-object rename UI with a scrollable native preview list."""
 
 import bpy
 from ._shared import floating
-from .actions import selected_editable, rename_selected
+from .actions import selected_editable, ordered_selection, rename_selected
+from .naming import proposed_name
+
+SEPARATORS = {'DOT': '.', 'UNDERSCORE': '_', 'NONE': ''}
+
+def refresh_selection(owner, context):
+    """Refresh the explicit preview snapshot outside drawing."""
+    with floating.invocation_context(context) as source:
+        objects = ordered_selection(source)
+        owner.entries.clear()
+        for obj in objects:
+            item = owner.entries.add()
+            item.object_id, item.original_name = str(obj.as_pointer()), obj.name
+        owner.selected = min(owner.selected, max(0, len(objects) - 1))
+
+
+class BLENDERTOOLBAR_RENAMER_PG_entry(bpy.types.PropertyGroup):
+    object_id: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    original_name: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+
+class BLENDERTOOLBAR_RENAMER_UL_objects(bpy.types.UIList):
+    def draw_item(self, context, layout, data, item, icon, active_data, active_propname, index):
+        row = layout.split(factor=0.45)
+        row.label(text=item.original_name, icon='OBJECT_DATA')
+        try:
+            preview = proposed_name(data.base_name, data.prefix, data.suffix,
+                                    data.start_number, index, len(data.entries), data.number_single,
+                                    data.number_position, SEPARATORS[data.separator])
+        except ValueError:
+            preview = '(Enter a base name)'
+        row.label(text=preview)
+
+
+class BLENDERTOOLBAR_RENAMER_OT_refresh(bpy.types.Operator):
+    bl_idname = 'blender_object_renamer.refresh_selection'
+    bl_label = 'Refresh Selection'
+    bl_description = 'Update the object list from the source window selection; keep naming fields'
+
+    def execute(self, context):
+        entry = floating._windows.get(context.window.as_pointer())
+        if not entry or 'owner' not in entry:
+            return {'CANCELLED'}
+        try:
+            refresh_selection(entry['owner'], context)
+        except ValueError as error:
+            self.report({'WARNING'}, str(error))
+            return {'CANCELLED'}
+        return {'FINISHED'}
 
 
 class BLENDERTOOLBAR_RENAMER_OT_rename_selected(bpy.types.Operator):
@@ -10,46 +58,82 @@ class BLENDERTOOLBAR_RENAMER_OT_rename_selected(bpy.types.Operator):
     bl_label = 'Rename Selected Objects'
     bl_options = {'REGISTER', 'UNDO'}
 
-    base_name: bpy.props.StringProperty(name='Name', maxlen=63)
+    base_name: bpy.props.StringProperty(name='Base Name', maxlen=63)
+    prefix: bpy.props.StringProperty(name='Prefix', maxlen=63)
+    suffix: bpy.props.StringProperty(name='Suffix', maxlen=63)
+    start_number: bpy.props.IntProperty(name='Starting Number', default=1, min=0, max=1000000000)
+    number_single: bpy.props.BoolProperty(name='Number Single Object', default=False)
+    number_position: bpy.props.EnumProperty(name='Number Position', default='AFTER_SUFFIX', items=(
+        ('AFTER_SUFFIX', 'After Suffix', 'Prefix + base name + suffix + number'),
+        ('BEFORE_SUFFIX', 'Before Suffix', 'Prefix + base name + number + suffix')))
+    separator: bpy.props.EnumProperty(name='Number Separator', default='UNDERSCORE', items=(
+        ('DOT', 'Dot (.)', 'Name.001'),
+        ('UNDERSCORE', 'Underscore (_)', 'Name_001'),
+        ('NONE', 'None', 'Name001')))
+    entries: bpy.props.CollectionProperty(type=BLENDERTOOLBAR_RENAMER_PG_entry, options={'HIDDEN', 'SKIP_SAVE'})
+    selected: bpy.props.IntProperty(default=0, options={'HIDDEN', 'SKIP_SAVE'})
     cancel = floating.cancel_window
     modal = floating.modal
 
     @classmethod
     def poll(cls, context):
-        return context.mode == 'OBJECT' and bool(selected_editable(context))
+        return floating.is_panel(context, cls.bl_idname) or (
+            context.mode == 'OBJECT' and bool(selected_editable(context)))
 
     def invoke(self, context, event):
         opening = floating.begin(self, context)
         if opening is not None:
             return opening
         with floating.invocation_context(context) as source:
-            objects = selected_editable(source)
-            active = source.active_object
-            self.base_name = active.name if active in objects else objects[0].name
-        return floating.show(self, context, width=360, confirm_text='Rename')
+            objects = ordered_selection(source)
+            if not self.properties.is_property_set('base_name'):
+                self.base_name = objects[0].name
+        refresh_selection(self, context)
+        return floating.show(self, context, width=560, confirm_text='Rename')
 
     def draw(self, context):
-        self.layout.prop(self.properties, 'base_name')
-        try:
-            with floating.invocation_context(context) as source:
-                count = len(selected_editable(source))
-        except ValueError as error:
-            self.layout.label(text=str(error), icon='ERROR')
-            return
-        if count > 1:
-            self.layout.label(text=f'{count} objects: Name_001, Name_002, ...')
+        layout = self.layout
+        layout.prop(self.properties, 'prefix')
+        layout.prop(self.properties, 'base_name')
+        layout.prop(self.properties, 'suffix')
+        layout.prop(self.properties, 'start_number')
+        layout.prop(self.properties, 'number_position')
+        layout.prop(self.properties, 'separator')
+        if len(self.entries) == 1:
+            layout.prop(self.properties, 'number_single')
+        row = layout.row()
+        row.label(text=f'{len(self.entries)} selected editable object(s)')
+        row.operator('blender_object_renamer.refresh_selection', text='Refresh', icon='FILE_REFRESH')
+        headers = layout.split(factor=0.45)
+        headers.label(text='Current Name')
+        headers.label(text='Proposed Name')
+        layout.template_list('BLENDERTOOLBAR_RENAMER_UL_objects', '', self.properties,
+                             'entries', self.properties, 'selected', rows=8, maxrows=8)
+        layout.label(text='Active object first; others alphabetically. Affixes are literal.')
+        layout.label(text='Blender resolves duplicate/long names. Refresh after changing selection.')
 
-    @floating.close_on_finish
     def execute(self, context):
         try:
+            entry = floating._windows.get(context.window.as_pointer())
             with floating.invocation_context(context) as source:
-                error = rename_selected(source, self.base_name)
+                if entry and 'owner' in entry:
+                    expected = [(item.object_id, item.original_name) for item in entry['owner'].entries]
+                    actual = [(str(obj.as_pointer()), obj.name) for obj in ordered_selection(source)]
+                    if expected != actual:
+                        self.report({'WARNING'}, 'Selection changed; refresh the object list before renaming')
+                        return {'CANCELLED'}
+                error = rename_selected(source, self.base_name, self.prefix, self.suffix,
+                                        self.start_number, self.number_single,
+                                        self.number_position, SEPARATORS[self.separator])
             if error:
                 self.report({'WARNING'}, error)
                 return {'CANCELLED'}
+            floating.cancel_window(self, context)
             return {'FINISHED'}
         except ValueError as error:
             self.report({'WARNING'}, str(error))
             return {'CANCELLED'}
 
-CLASSES = (BLENDERTOOLBAR_RENAMER_OT_rename_selected,)
+
+CLASSES = (BLENDERTOOLBAR_RENAMER_PG_entry, BLENDERTOOLBAR_RENAMER_UL_objects,
+           BLENDERTOOLBAR_RENAMER_OT_refresh, BLENDERTOOLBAR_RENAMER_OT_rename_selected)

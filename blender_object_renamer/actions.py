@@ -1,21 +1,32 @@
 """Selected-object naming policy, independent of the UI and toolbar."""
 
+from .naming import proposed_name
 
 def selected_editable(context) -> list:
     """Return objects whose names can be changed in the source view layer."""
     return list(context.selected_editable_objects)
 
 
-def rename_selected(context, base_name: str) -> str | None:
+def ordered_selection(context) -> list:
+    """Return selected editable objects active first, then alphabetically."""
+    return sorted(selected_editable(context), key=lambda obj: (obj != context.active_object, obj.name))
+
+
+def rename_selected(context, base_name: str, prefix: str = '', suffix: str = '',
+                    start_number: int = 1, number_single: bool = False,
+                    number_position: str = 'AFTER_SUFFIX', separator: str = '_') -> str | None:
     """Rename the editable selection, active first; return a user-facing failure."""
-    name = base_name.strip()
-    if not name:
-        return 'Enter a non-empty name'
-    objects = selected_editable(context)
+    if context.mode != 'OBJECT':
+        return 'Switch the source editor to Object Mode before renaming'
+    objects = ordered_selection(context)
     if not objects:
         return 'No editable objects are selected'
-    active = context.active_object
-    objects.sort(key=lambda obj: (obj != active, obj.name))
-    for index, obj in enumerate(objects, 1):
-        obj.name = name if len(objects) == 1 else f'{name}_{index:03}'
+    try:
+        names = [proposed_name(base_name, prefix, suffix, start_number, index,
+                               len(objects), number_single, number_position, separator)
+                 for index in range(len(objects))]
+    except ValueError as error:
+        return str(error)
+    for obj, name in zip(objects, names):
+        obj.name = name
     return None

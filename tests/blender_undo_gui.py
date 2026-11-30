@@ -10,7 +10,7 @@ import bpy
 
 ROOT = Path(__file__).resolve().parents[1]
 destination = ROOT / 'dist/renamer-undo'
-with ZipFile(ROOT / 'dist/blender_object_renamer-0.1.0.zip') as archive:
+with ZipFile(ROOT / 'dist/blender_object_renamer-0.1.4.zip') as archive:
     assert all(name.startswith('blender_object_renamer/') and '..' not in Path(name).parts for name in archive.namelist())
     archive.extractall(destination)
 sys.path.insert(0, str(destination))
@@ -21,6 +21,11 @@ window = bpy.context.window
 area = next(a for a in window.screen.areas if a.type == 'VIEW_3D')
 region = next(r for r in area.regions if r.type == 'WINDOW')
 original_name = window.view_layer.objects.active.name
+for index in range(19):
+    obj = bpy.data.objects.new(f'Original {index:02}', bpy.data.meshes.new(f'Fixture {index:02}'))
+    window.scene.collection.objects.link(obj)
+    obj.select_set(True)
+original_names = sorted(obj.name for obj in bpy.context.selected_objects)
 phase = 0
 
 
@@ -36,15 +41,38 @@ def tick():
                 panel_area = panel.screen.areas[0]
                 with bpy.context.temp_override(window=panel, area=panel_area,
                         region=next(r for r in panel_area.regions if r.type == 'WINDOW')):
-                    host._windows[panel.as_pointer()]['owner'].base_name = 'Undoable Independent Rename'
+                    owner = host._windows[panel.as_pointer()]['owner']
+                    assert len(owner.entries) == 20
+                    assert owner.entries[0].original_name == original_name
+                    owner.base_name, owner.prefix, owner.suffix, owner.start_number = 'Bad', 'Leroy', 'Brown', 1
+                    # Changing the source selection must require a refreshed preview.
+                    changed = next(obj for obj in window.view_layer.objects if obj.name == 'Original 00')
+                    changed.select_set(False)
+                    assert bpy.ops.blender_object_renamer.apply_panel() == {'CANCELLED'}
+                    assert sorted(obj.name for obj in window.view_layer.objects if obj.select_get()) == [n for n in original_names if n != changed.name]
+                    assert bpy.ops.blender_object_renamer.refresh_selection() == {'FINISHED'}
+                    assert len(owner.entries) == 19
+                    changed.select_set(True)
+                    assert bpy.ops.blender_object_renamer.refresh_selection() == {'FINISHED'}
+                    assert owner.prefix == 'Leroy' and len(owner.entries) == 20
+                    selected = [obj for obj in window.view_layer.objects if obj.select_get()]
+                    for obj in selected:
+                        obj.select_set(False)
+                    assert bpy.ops.blender_object_renamer.refresh_selection() == {'FINISHED'}
+                    assert len(owner.entries) == 0
+                    assert bpy.ops.blender_object_renamer.apply_panel() == {'CANCELLED'}
+                    for obj in selected:
+                        obj.select_set(True)
+                    assert bpy.ops.blender_object_renamer.refresh_selection() == {'FINISHED'}
                     assert bpy.ops.blender_object_renamer.apply_panel() == {'FINISHED'}
-                assert window.view_layer.objects.active.name == 'Undoable Independent Rename'
+                assert window.view_layer.objects.active.name == 'LeroyBadBrown_001'
+                assert sorted(obj.name for obj in bpy.context.selected_objects) == [f'LeroyBadBrown_{i:03}' for i in range(1,21)]
             elif phase == 2:
                 assert not host._windows
                 assert bpy.ops.ed.undo() == {'FINISHED'}
-                assert window.view_layer.objects.active.name == original_name
+                assert sorted(obj.name for obj in bpy.context.selected_objects) == original_names
                 assert bpy.ops.ed.redo() == {'FINISHED'}
-                assert window.view_layer.objects.active.name == 'Undoable Independent Rename'
+                assert window.view_layer.objects.active.name == 'LeroyBadBrown_001'
             elif phase == 3:
                 assert not host._canvases
                 module.unregister()

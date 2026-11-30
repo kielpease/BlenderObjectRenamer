@@ -26,6 +26,7 @@ def register():
             handlers.append(floating.after_history)
             resources.callback(handlers.remove, floating.after_history)
         resources.callback(floating.close_all)
+        floating.after_load()
         _resources = resources.pop_all()
 
 

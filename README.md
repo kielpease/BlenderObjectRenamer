@@ -1,6 +1,6 @@
 # BlenderObjectRenamer
 
-Independent Blender add-on, development version 0.1.0. No BlenderToolbar or
+Independent Blender add-on, stable prototype version 0.1.4. No BlenderToolbar or
 separate library installation is required. Shared window support is vendored
 inside `blender_object_renamer/_shared/` and can be maintained within this project.
 
@@ -10,7 +10,7 @@ inside `blender_object_renamer/_shared/` and can be maintained within this proje
 python scripts/build_addon.py
 ```
 
-Install `dist/blender_object_renamer-0.1.0.zip` through Blender Preferences > Add-ons >
+Install `dist/blender_object_renamer-0.1.4.zip` through Blender Preferences > Add-ons >
 Install from Disk, then enable the add-on. Press F3 and search for **Rename Selected Objects**.
 Save your work and restart Blender after replacing an installed version.
 
@@ -30,7 +30,7 @@ resource lifecycle in `registration.py`.
 `config.py` owns stable identifiers and initial window size. `_shared/` owns native
 window lifecycle, source context checks, and compact Windows frame sizing. Keep
 the operator namespace stable so toolbar launchers and other integrations work.
-Window positions are session-only. Native titles remain Text Editor. X or Escape
+Window positions are session-only. Windows titles identify the tool and editor reveal arrows are removed. X or Escape
 closes the panel; live scene settings are not reverted. Other platforms keep the
 source editor's initial frame size, and manual resizing does not reflow the UI.
 
@@ -45,3 +45,41 @@ Initial extraction passed integration and GUI checks on Blender 5.2.5 LTS
 (5f2fd03c4701). Target Blender 5.2.4 LTS remains unverified. See VALIDATION.md.
 These are development packages; public licensing/distribution and stable release
 acceptance remain separate decisions. No license grant is invented by this export.
+
+## 0.1.4 window polish
+
+Windows caption names match the tool. Hidden editor header/footer/sidebar reveal
+arrows are removed with Blender's public fullscreen-area mode inside the floating
+OS frame. Source workspace geometry and global region-toggle preferences remain
+unchanged. X/Escape and normal controls stay available. Title updates are scoped
+to owned native frames, and file-load recovery cleans marked temporary screens.
+The shared runtime remains privately bundled; BlenderToolbar is optional.
+
+## Affixes, numbering and object list (0.1.4)
+
+Prefix and Suffix are literal text. The batch format is
+`prefix + base name + suffix + _number`, for example `LeroyBadBrown_001`.
+**Number Position** chooses Before Suffix or After Suffix (default).
+**Number Separator** chooses underscore (default), dot or none.
+Before Suffix with underscore retains the earlier `SM_Chair_010_low` style.
+Starting Number defaults to 1, accepts 0 through 1,000,000,000 and uses at least
+three digits. A single object keeps its unnumbered name unless **Number Single
+Object** is enabled. Active object comes first; the remaining editable selected
+objects follow alphabetically.
+
+The vertical list shows Current Name and Proposed Name with eight visible rows
+and a scrollbar for larger selections. Editing naming fields updates the preview.
+List highlighting does not change the scene selection. **Refresh** reads the
+source selection again and keeps the naming fields. Apply checks that object
+identities, names and order still match the preview; refresh after selection or
+name changes. Empty/invalid input does not rename anything or close the panel.
+Blender may adjust duplicate or overlong names using its native naming rules.
+Only selected editable object names change; object data names are unaffected.
+A successful batch remains one Undo/Redo step. The toolbar's bundled fallback
+keeps its earlier controls when the independent Renamer is disabled.
+
+## Approved stable snapshot
+
+Promoted on 2026-11-30. Download the ZIP and checksum in [stable/](stable/README.md).
+The repository remains private. Runtime verification used Blender 5.2.5 LTS;
+exact 5.2.4 remains unverified.

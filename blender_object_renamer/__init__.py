@@ -3,7 +3,7 @@
 bl_info = {
     'name': 'Blender Object Renamer',
     'description': 'Independent floating tool; BlenderToolbar is optional',
-    'version': (0, 1, 0),
+    'version': (0, 1, 4),
     'blender': (5, 2, 0),
     'category': 'Interface',
     'warning': 'Development prototype',
