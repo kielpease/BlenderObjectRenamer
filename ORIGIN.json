@@ -1,0 +1,7 @@
+{
+  "source_repository": "https://github.com/kielpease/BlenderToolbar",
+  "source_toolbar_version": "0.1.28",
+  "tool_version": "0.1.0",
+  "package": "blender_object_renamer",
+  "tested_source_zip_sha256": "4ba3fbc8e1f7dab9db4c228a9752fa2c5203f0133297c4ad2f49202f13c6b2c6"
+}
