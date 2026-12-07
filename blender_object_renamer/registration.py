@@ -2,6 +2,8 @@
 
 from contextlib import ExitStack
 import bpy
+import bpy.utils.previews
+from pathlib import Path
 from . import ui
 from ._shared import floating, ui as window_ui
 
@@ -13,6 +15,11 @@ def register():
     if _resources is not None:
         return
     with ExitStack() as resources:
+        previews = bpy.utils.previews.new()
+        resources.callback(bpy.utils.previews.remove, previews)
+        previews.load('rename', str(Path(__file__).with_name('rename.svg')), 'IMAGE')
+        window_ui.rename_icon = previews['rename'].icon_id
+        resources.callback(setattr, window_ui, 'rename_icon', 0)
         for cls in (*window_ui.CLASSES, *ui.CLASSES):
             bpy.utils.register_class(cls)
             resources.callback(bpy.utils.unregister_class, cls)

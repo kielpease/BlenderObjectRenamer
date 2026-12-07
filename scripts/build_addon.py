@@ -17,7 +17,7 @@ def build():
     target.parent.mkdir(exist_ok=True)
     with ZipFile(target, 'w', compression=ZIP_DEFLATED, compresslevel=9) as archive:
         for path in sorted(source.rglob('*')):
-            if path.suffix not in {'.py', '.md'}:
+            if path.suffix not in {'.py', '.md', '.svg'}:
                 continue
             text = path.read_text(encoding='utf-8-sig')
             if path.suffix == '.py':

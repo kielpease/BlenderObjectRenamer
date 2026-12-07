@@ -102,7 +102,7 @@ class BLENDERTOOLBAR_RENAMER_OT_rename_selected(bpy.types.Operator):
             if objects and not self.properties.is_property_set('base_name'):
                 self.base_name = objects[0].name
         refresh_selection(self, context)
-        return floating.show(self, context, width=560, confirm_text='Rename')
+        return floating.show(self, context, width=560, confirm_text='Rename Objects')
 
     def draw(self, context):
         layout = self.layout
@@ -110,11 +110,12 @@ class BLENDERTOOLBAR_RENAMER_OT_rename_selected(bpy.types.Operator):
         layout.prop(self.properties, 'prefix')
         layout.prop(self.properties, 'base_name')
         layout.prop(self.properties, 'suffix')
-        layout.prop(self.properties, 'start_number')
+        numbering = layout.row(align=True)
+        numbering.prop(self.properties, 'start_number')
+        if len(self.entries) == 1:
+            numbering.prop(self.properties, 'number_single')
         layout.prop(self.properties, 'number_position')
         layout.prop(self.properties, 'separator')
-        if len(self.entries) == 1:
-            layout.prop(self.properties, 'number_single')
         row = layout.row()
         row.label(text=f'{len(self.entries)} object(s) in preview')
         row.operator('blender_object_renamer.refresh_selection', text='Refresh Preview', icon='FILE_REFRESH')

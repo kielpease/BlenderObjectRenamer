@@ -6,6 +6,8 @@ from .floating import is_panel
 from . import floating
 from ..config import NAMESPACE, PREFIX, PANEL_ID, APPLY_UNDO
 
+rename_icon = 0
+
 
 
 class _PanelDraw:
@@ -67,8 +69,10 @@ class BLENDERTOOLBAR_PT_window(bpy.types.Panel):
         layout.separator()
         type(owner).draw(_PanelDraw(owner, layout), context)
         if entry['confirm_text']:
-            layout.separator()
-            layout.operator(f'{NAMESPACE}.apply_panel', text=entry['confirm_text'])
+            layout.separator(factor=1.5)
+            rename = layout.row()
+            rename.scale_y = 1.8
+            rename.operator(f'{NAMESPACE}.apply_panel', text=entry['confirm_text'], icon_value=rename_icon)
 
 
 BLENDERTOOLBAR_OT_apply_panel.__name__ = f'{PREFIX}_OT_apply_panel'
