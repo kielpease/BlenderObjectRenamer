@@ -1,6 +1,6 @@
 # BlenderObjectRenamer
 
-Independent Blender add-on, stable beta version 0.1.16. No BlenderToolbar or
+Independent Blender add-on, stable beta version 0.1.17. No BlenderToolbar or
 separate library installation is required. Shared window support is vendored
 inside `blender_object_renamer/_shared/` and can be maintained within this project.
 
@@ -10,7 +10,7 @@ inside `blender_object_renamer/_shared/` and can be maintained within this proje
 python scripts/build_addon.py
 ```
 
-Install [blender_object_renamer-0.1.16.zip](stable/blender_object_renamer-0.1.16.zip) through Blender Preferences > Add-ons >
+Install [blender_object_renamer-0.1.17.zip](stable/blender_object_renamer-0.1.17.zip) through Blender Preferences > Add-ons >
 Install from Disk, then enable the add-on. Press F3 and search for **Rename Selected Objects**.
 Save your work and restart Blender after replacing an installed version.
 

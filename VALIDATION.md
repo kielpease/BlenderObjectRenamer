@@ -1,5 +1,16 @@
 # Initial validation
 
+## 0.1.17 window host continuation — 2026-12-17
+
+Verified on Windows, Blender 5.2.5 LTS (`5f2fd03c4701`). The parentless
+`wm.window_new_main` host preserves the source scene/View Layer. Existing
+background runtime, four naming tests, and current-archive Undo/Redo GUI checks
+passed. Combined toolbar testing with RenderViewPRO passed actual Spacebar focus
+cycles with windows opened before/inside focus. Fresh-profile tests dismiss the
+startup splash. No stable promotion or remote publication is included.
+
+## Earlier verification
+
 Verified on Blender 5.2.5 LTS (5f2fd03c4701), Windows. The source package identified
 in ORIGIN.json passed repeated independent registration with BlenderToolbar absent,
 combined registration of all three extracted tools, and toolbar optional routing
@@ -67,3 +78,8 @@ beside the original live graph. The combined built-package registration/routing
 and GUI suites passed; per-tool caches, timers and handlers remain isolated.
 Only disposable scenes were used. Exact 5.2.4 and broader DPI/platform coverage
 remain unverified. Stable and the approved portable layout snapshot are unchanged.
+
+## Stable promotion — 2026-12-17
+
+Owner-approved 0.1.17 stable archive: `blender_object_renamer-0.1.17.zip`.
+SHA256: `d3af171a8b44a034804e3be8dbfe032669f9efe1285ba75b2897aff609ce4370`. The tested source is unchanged by promotion.

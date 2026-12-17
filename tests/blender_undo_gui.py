@@ -2,6 +2,7 @@
 
 from pathlib import Path
 from zipfile import ZipFile
+from runpy import run_path
 import importlib
 import json
 import sys
@@ -10,7 +11,8 @@ import bpy
 
 ROOT = Path(__file__).resolve().parents[1]
 destination = ROOT / 'dist/renamer-undo'
-with ZipFile(ROOT / 'dist/blender_object_renamer-0.1.11.zip') as archive:
+current_archive = run_path(str(ROOT / 'scripts/build_addon.py'))['build']()
+with ZipFile(current_archive) as archive:
     assert all(name.startswith('blender_object_renamer/') and '..' not in Path(name).parts for name in archive.namelist())
     archive.extractall(destination)
 sys.path.insert(0, str(destination))
