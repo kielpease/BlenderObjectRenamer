@@ -83,3 +83,34 @@ remain unverified. Stable and the approved portable layout snapshot are unchange
 
 Owner-approved 0.1.17 stable archive: `blender_object_renamer-0.1.17.zip`.
 SHA256: `d3af171a8b44a034804e3be8dbfe032669f9efe1285ba75b2897aff609ce4370`. The tested source is unchanged by promotion.
+## Development 0.1.18 popup footer - 2026-12-21
+
+The shared Properties panel adds the requested gap, line separator, Blender Output
+Properties heading, and lower spacing after the Rename Objects button. This panel
+is Properties-only; no sidebar drawing or naming policy changed.
+
+Windows Blender 5.2.5 LTS, build 5f2fd03c4701: tests/blender_runtime.py and
+tests/blender_gui.py passed. Checks cover repeated registration/cleanup, source
+context preservation, independent popup drawing, title/window lifecycle, and
+closing the popup without changing the source workspace. Both runs used factory
+startup and isolated CONFIG, SCRIPTS, DATAFILES, and temporary/recovery directories
+under ignored dist/, with preference saving disabled. The development ZIP builds
+successfully and git diff --check passes. Stable 0.1.17 is unchanged.
+
+Exact Blender 5.2.4 and visual spacing at the owner's DPI/multi-monitor settings
+remain manual checks. No production setup, other repository, or stable promotion
+was modified; nothing was committed or pushed for this change.
+
+## Stable promotion - 2026-12-21
+
+The owner reported that 0.1.18 looks great and explicitly approved stable promotion
+and updating the source repository. This is owner-reported acceptance, separate
+from the disposable-profile runtime/GUI checks documented above. The archive was
+rebuilt and its SHA-256 matched the exact tested development ZIP before promotion.
+
+Approved stable: stable/blender_object_renamer-0.1.18.zip
+SHA-256: 29731d010e1b65426c8b5df2c5ba7824508d8eddbde50b5d854440dc0a1bc17a
+
+Keep 0.1.17 for rollback. No production Blender setup was modified. Studio Setup's
+catalog and release assets are a separate publication step and were not changed
+by this source-repository promotion.

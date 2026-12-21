@@ -20,3 +20,5 @@ The user approved the 0.1.4 stable archive under stable/ on 2026-11-30.
 Keep generated iteration ZIPs in ignored dist/; only approved stable snapshots belong in Git.
 
 The user approved 0.1.17 stable promotion and repository publication on 2026-12-17.
+
+The user approved the exact tested 0.1.18 ZIP as stable and source repository publication on 2026-12-21.

@@ -73,6 +73,13 @@ class BLENDERTOOLBAR_PT_window(bpy.types.Panel):
             rename = layout.row()
             rename.scale_y = 1.8
             rename.operator(f'{NAMESPACE}.apply_panel', text=entry['confirm_text'], icon_value=rename_icon)
+        # This panel is hosted only in Properties. Keep Blender's built-in
+        # Output panels visually separate from the complete tool UI above.
+        layout.separator(factor=4.0)
+        layout.separator(type='LINE')
+        heading = layout.row()
+        heading.label(text='Blender Output Properties', icon='SCENE_DATA')
+        layout.separator(factor=1.5)
 
 
 BLENDERTOOLBAR_OT_apply_panel.__name__ = f'{PREFIX}_OT_apply_panel'
