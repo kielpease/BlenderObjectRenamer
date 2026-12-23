@@ -12,6 +12,9 @@ bpy.context.preferences.use_preferences_save = False
 module = importlib.import_module(PACKAGE)
 module.register()
 host = importlib.import_module(PACKAGE + '._shared.floating')
+native = importlib.import_module(PACKAGE + '._shared.native_windows')
+source_handles = native.process_windows()
+source_native_handle = next(iter(source_handles)) if len(source_handles) == 1 else 0
 source = bpy.context.window
 area = next(a for a in source.screen.areas if a.type == 'VIEW_3D')
 region = next(r for r in area.regions if r.type == 'WINDOW')
@@ -26,7 +29,12 @@ def tick():
     try:
         with bpy.context.temp_override(window=source, area=area, region=region):
             if phase == 0:
-                assert getattr(getattr(bpy.ops, PACKAGE), 'open')('INVOKE_DEFAULT') == {'FINISHED'}
+                original_foreground = native.foreground_window
+                native.foreground_window = lambda: source_native_handle
+                try:
+                    assert getattr(getattr(bpy.ops, PACKAGE), 'open')('INVOKE_DEFAULT') == {'FINISHED'}
+                finally:
+                    native.foreground_window = original_foreground
             elif phase == 1:
                 assert len(host._windows) == 1
                 entry = next(iter(host._windows.values()))
@@ -37,15 +45,30 @@ def tick():
                 assert panel.screen.show_fullscreen
                 assert all(r.width <= 1 and r.height <= 1 for r in panel.screen.areas[0].regions if r.type in {'HEADER', 'FOOTER', 'UI'})
                 if entry.get('native_handle'):
-                    native = importlib.import_module(PACKAGE + '._shared.native_windows')
+                    if source_native_handle:
+                        source_rect = native.window_rect(source_native_handle)
+                        panel_rect = native.window_rect(entry['native_handle'])
+                        source_center = ((source_rect[0] + source_rect[2]) / 2,
+                                         (source_rect[1] + source_rect[3]) / 2)
+                        panel_center = ((panel_rect[0] + panel_rect[2]) / 2,
+                                        (panel_rect[1] + panel_rect[3]) / 2)
+                        assert all(abs(a - b) <= 2 for a, b in zip(source_center, panel_center))
                     assert native.window_title(entry['native_handle']) == entry['owner'].bl_label
                     native.set_title(entry['native_handle'], 'Text Editor')
             elif phase == 2:
                 panel = next(w for w in bpy.context.window_manager.windows if w.as_pointer() in host._windows)
                 entry = host._windows[panel.as_pointer()]
                 if entry.get('native_handle'):
-                    native = importlib.import_module(PACKAGE + '._shared.native_windows')
                     assert native.window_title(entry['native_handle']) == entry['owner'].bl_label
+                    focus_calls = []
+                    original_focus = native.focus
+                    native.focus = lambda handle: focus_calls.append(handle) or True
+                    try:
+                        assert getattr(getattr(bpy.ops, PACKAGE), 'open')('INVOKE_DEFAULT') == {'FINISHED'}
+                    finally:
+                        native.focus = original_focus
+                    assert len(host._windows) == 1
+                    assert focus_calls == [entry['native_handle']]
                 with bpy.context.temp_override(window=panel, area=panel.screen.areas[0]):
                     bpy.ops.wm.window_close()
             elif phase == 3:

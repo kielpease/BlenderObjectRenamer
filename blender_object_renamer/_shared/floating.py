@@ -71,6 +71,18 @@ def begin(operator, context):
     current = _windows.get(context.window.as_pointer()) if context.window else None
     if current and current['operator'] == identifier and current.pop('launching', False):
         return None
+    source_native_handle = native_windows.foreground_window()
+    live = {window.as_pointer() for window in context.window_manager.windows}
+    for key, entry in tuple(_windows.items()):
+        if key not in live or key in _closing or entry.get('operator') != identifier:
+            continue
+        if entry.get('native_handle'):
+            try:
+                native_windows.focus(entry['native_handle'])
+            except (OSError, ValueError) as error:
+                print(f'{NAMESPACE}: existing panel could not be focused: {error}')
+        operator.report({'INFO'}, f'{operator.bl_label} is already open')
+        return {'FINISHED'}
     kwargs = operator.as_keywords(ignore=tuple(prop.identifier for prop in operator.rna_type.properties
                                               if prop.type == 'COLLECTION' or prop.identifier == 'rna_type'))
     # Passing untouched defaults can trigger update callbacks before invoke
@@ -128,7 +140,8 @@ def begin(operator, context):
                 origin_window = next(w for w in context.window_manager.windows if w.as_pointer() == origin['origin_window'])
                 size = (max(201, min(int((WINDOW_WIDTH + 45) * scale), origin_window.width - 24)),
                         max(201, int(WINDOW_HEIGHT * scale)))
-                entry['fitted_size'] = native_windows.fit_client(entry['native_handle'], *size) or size
+                centered = native_windows.center_client(entry['native_handle'], source_native_handle, *size)
+                entry['fitted_size'] = native_windows.fit_client(entry['native_handle'], *(centered or size)) or size
             if not bpy.app.timers.is_registered(_maintain):
                 bpy.app.timers.register(_maintain, first_interval=0.2)
         return {'FINISHED'}

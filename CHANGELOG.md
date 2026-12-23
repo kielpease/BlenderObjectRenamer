@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.19 - Stable - 2026-12-23
+
+- Center the first Renamer window over the invoking Blender window on Windows.
+- Reuse and focus the existing Renamer window on repeated launches without
+  changing its position or creating extra windows.
+- Owner-approved release. Runtime, GUI and Undo/Redo checks passed on Windows
+  Blender 5.2.5 LTS (`5f2fd03c4701`).
+
 ## 0.1.18 - Stable - 2026-12-21
 
 - Add a bottom gap, divider, and Blender Output Properties heading after all Object Renamer inputs, information, and the Rename Objects button. This separates the tool from Blender's built-in Format and output panels.

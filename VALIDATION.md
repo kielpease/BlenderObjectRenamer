@@ -1,5 +1,19 @@
 # Initial validation
 
+## 0.1.19 release verification - 2026-12-23
+
+Approved repeated-launch handling and initial window placement. On Windows, the
+first Renamer window centers over the invoking Blender window. Repeated launches
+reuse and focus the existing window without changing its position or creating
+another copy.
+
+On Windows, Blender 5.2.5 LTS (`5f2fd03c4701`): four pure naming tests,
+background registration/runtime, independent GUI lifecycle/singleton and
+centering checks, and the one-step Undo/Redo GUI check passed. Exact 5.2.4 and
+other platform/DPI combinations remain unverified. The stable archive is
+byte-for-byte identical to the validated development build. SHA-256:
+`4f91e0cf9f1b41fc7f357e37f19d0c6fb6acbeb9a2222b0d1358a7daaf838878`.
+
 ## 0.1.17 window host continuation — 2026-12-17
 
 Verified on Windows, Blender 5.2.5 LTS (`5f2fd03c4701`). The parentless
